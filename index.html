@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CallPulse AI" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect width='180' height='180' rx='40' fill='%2310b981'/><path d='M55 90c0-19.3 15.7-35 35-35s35 15.7 35 35v10a10 10 0 01-20 0V90a15 15 0 00-30 0v10a10 10 0 01-20 0V90z' fill='white'/><circle cx='90' cy='125' r='8' fill='%23a7f3d0'/></svg>" />
+  <title>CallPulse AI — Offline & Senza API Key</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #0b1220;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --danger: #ef4444;
+      --success: #10b981;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom) 16px;
+      line-height: 1.5;
+    }
+    .container { max-width: 760px; margin: 0 auto; padding: 16px 0 40px; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    h1 { font-size: 1.35rem; margin: 0; display: flex; align-items: center; gap: 8px; }
+    .badge { font-size: 0.72rem; background: rgba(16,185,129,0.2); color: #6ee7b7; padding: 3px 8px; border-radius: 999px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .card h2 { font-size: 1rem; margin: 0 0 12px; color: #e2e8f0; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+    textarea {
+      width: 100%;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 0.95rem;
+      min-height: 120px;
+      resize: vertical;
+      margin-bottom: 12px;
+    }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: white;
+      background: var(--accent);
+      transition: background 0.15s;
+    }
+    button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.danger { background: var(--danger); }
+    button.secondary { background: #334155; }
+    button.success { background: var(--success); }
+    .timer { font-variant-numeric: tabular-nums; font-size: 1.2rem; font-weight: 700; margin-left: auto; color: #fca5a5; }
+    .status {
+      font-size: 0.9rem;
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-top: 10px;
+      display: none;
+    }
+    .status.error { display: block; background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.45); color: #fecaca; }
+    .status.ok { display: block; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.45); color: #a7f3d0; }
+    .status.info { display: block; background: rgba(59,130,246,0.15); border: 1px solid rgba(59,130,246,0.45); color: #bfdbfe; }
+    .result-box {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-top: 10px;
+      white-space: pre-wrap;
+      font-size: 0.94rem;
+    }
+    .history-item {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      margin-top: 10px;
+      font-size: 0.9rem;
+    }
+    .history-item:first-child { border-top: none; padding-top: 0; margin-top: 0; }
+    .muted { color: var(--muted); font-size: 0.82rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>📞 CallPulse AI <span class="badge">100% Locale • No API</span></h1>
+    </header>
+
+    <!-- 1. Registrazione & Trascrizione -->
+    <div class="card">
+      <h2>1. Registra chiamata (con trascrizione vocale) o incolla testo</h2>
+      <div class="row" style="margin-bottom:12px;">
+        <button id="recBtn" class="danger">● Avvia Registrazione</button>
+        <button id="stopBtn" class="secondary" disabled>■ Stop</button>
+        <span id="timer" class="timer">00:00</span>
+      </div>
+
+      <audio id="audioPreview" controls style="width:100%; display:none; margin-bottom:12px;"></audio>
+
+      <label for="transcript">Trascrizione della chiamata (automatica mentre registri oppure incolla il testo dalle Note di iPhone):</label>
+      <textarea id="transcript" placeholder="Esempio: Buongiorno Marco, chiamavo per confermare l'appuntamento di giovedì alle 15:00 in ufficio. Dobbiamo rivedere il preventivo da 1200 euro e ti invio i documenti entro domani sera. Ricordati di portarmi la firma del contratto."></textarea>
+
+      <button id="analyzeBtn" class="success" style="width:100%; font-size:1rem; padding:13px;">
+        ✨ Genera Riassunto Locale
+      </button>
+      <div id="statusBox" class="status"></div>
+    </div>
+
+    <!-- 2. Risultato -->
+    <div class="card" id="resultCard" style="display:none;">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <h2 style="margin:0;">2. Riassunto Chiamata</h2>
+        <button id="copyBtn" class="secondary" style="padding:6px 12px; font-size:0.82rem;">Copia</button>
+      </div>
+      <div id="resultContent" class="result-box"></div>
+    </div>
+
+    <!-- 3. Archivio locale -->
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <h2 style="margin:0;">3. Archivio locale</h2>
+        <button id="clearHistoryBtn" class="secondary" style="padding:6px 10px; font-size:0.8rem;">Svuota</button>
+      </div>
+      <div id="historyList" class="muted">Nessun riassunto salvato ancora.</div>
+    </div>
+  </div>
+
+  <script>
+    const recBtn = document.getElementById('recBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const timerEl = document.getElementById('timer');
+    const audioPreview = document.getElementById('audioPreview');
+    const transcriptEl = document.getElementById('transcript');
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    const statusBox = document.getElementById('statusBox');
+    const resultCard = document.getElementById('resultCard');
+    const resultContent = document.getElementById('resultContent');
+    const copyBtn = document.getElementById('copyBtn');
+    const historyList = document.getElementById('historyList');
+    const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let recognition = null;
+    let isRecording = false;
+    let timerInterval = null;
+    let seconds = 0;
+
+    function showStatus(msg, type = 'info') {
+      statusBox.textContent = msg;
+      statusBox.className = 'status ' + type;
+    }
+
+    // Registrazione audio + Trascrizione Web Speech API
+    recBtn.addEventListener('click', async () => {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let startedSomething = false;
+
+      if (SpeechRecognition) {
+        try {
+          recognition = new SpeechRecognition();
+          recognition.lang = 'it-IT';
+          recognition.continuous = true;
+          recognition.interimResults = false;
+
+          recognition.onresult = (event) => {
+            let finalText = '';
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+              if (event.results[i].isFinal) {
+                finalText += event.results[i][0].transcript + '. ';
+              }
+            }
+            if (finalText) {
+              transcriptEl.value = (transcriptEl.value.trim() + ' ' + finalText).trim();
+            }
+          };
+          recognition.onerror = (e) => {
+            console.warn('SpeechRecognition error:', e.error);
+          };
+          recognition.start();
+          startedSomething = true;
+        } catch (err) {
+          console.warn(err);
+        }
+      }
+
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          audioChunks = [];
+          mediaRecorder = new MediaRecorder(stream);
+          mediaRecorder.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) audioChunks.push(e.data);
+          };
+          mediaRecorder.onstop = () => {
+            const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/mp4' });
+            audioPreview.src = URL.createObjectURL(blob);
+            audioPreview.style.display = 'block';
+            stream.getTracks().forEach(t => t.stop());
+          };
+          mediaRecorder.start();
+          startedSomething = true;
+        } catch (err) {
+          if (!startedSomething) {
+            showStatus('Impossibile accedere al microfono. Apri il file tramite https:// o http://localhost, oppure incolla la trascrizione nel box.', 'error');
+            return;
+          }
+        }
+      }
+
+      if (!startedSomething) {
+        showStatus('Microfono non disponibile in questo contesto. Incolla il testo della chiamata nel box qui sopra e premi "Genera Riassunto Locale".', 'error');
+        return;
+      }
+
+      isRecording = true;
+      seconds = 0;
+      timerEl.textContent = '00:00';
+      timerInterval = setInterval(() => {
+        seconds++;
+        const m = String(Math.floor(seconds / 60)).padStart(2, '0');
+        const s = String(seconds % 60).padStart(2, '0');
+        timerEl.textContent = `${m}:${s}`;
+      }, 1000);
+
+      recBtn.disabled = true;
+      stopBtn.disabled = false;
+      showStatus('Registrazione e trascrizione in corso...', 'info');
+    });
+
+    stopBtn.addEventListener('click', () => {
+      if (!isRecording) return;
+      isRecording = false;
+      clearInterval(timerInterval);
+
+      if (recognition) {
+        try { recognition.stop(); } catch (e) {}
+      }
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        try { mediaRecorder.stop(); } catch (e) {}
+      }
+
+      recBtn.disabled = false;
+      stopBtn.disabled = true;
+      showStatus('Registrazione terminata. Premi "Genera Riassunto Locale".', 'ok');
+    });
+
+    // Motore locale di riassunto (nessuna API esterna)
+    function generateLocalSummary(rawText) {
+      const text = rawText.replace(/\s+/g, ' ').trim();
+      const sentences = text.match(/[^.!?]+[.!?]*/g)?.map(s => s.trim()).filter(s => s.length > 6) || [text];
+
+      const stopWords = new Set([
+        'il','lo','la','i','gli','le','un','uno','una','di','a','da','in','con','su','per','tra','fra',
+        'e','ed','o','ma','che','chi','cui','non','più','molto','come','anche','però','sono','era','essere',
+        'ho','hai','ha','abbiamo','avete','hanno','fare','fatto','sto','stai','sta','del','della','dei','degli',
+        'delle','al','allo','alla','ai','agli','alle','dal','dalla','nel','nella','sul','sulla','mi','ti','si',
+        'ci','vi','loro','questo','questa','quello','quella','tutto','tutti','tutte','solo','già','ancora'
+      ]);
+
+      // Frequenza parole per punteggio frasi
+      const freq = {};
+      const words = text.toLowerCase().replace(/[^\wàèéìòù0-9\s]/g, ' ').split(/\s+/);
+      words.forEach(w => {
+        if (w.length > 3 && !stopWords.has(w)) {
+          freq[w] = (freq[w] || 0) + 1;
+        }
+      });
+
+      const actionKeywords = [
+        'ricordati','dobbiamo','bisogna','confermare','inviare','invio','mandare','chiamare','richiamare',
+        'fissare','appuntamento','entro','scadenza','preventivo','contratto','pagare','pagamento','firma',
+        'riunione','domani','lunedì','martedì','mercoledì','giovedì','venerdì','sabato','domenica','ore'
+      ];
+
+      const positiveWords = ['perfetto','ottimo','grazie','bene','confermato','d\'accordo','ottima','beneissimo','ok','va bene'];
+      const urgentWords = ['urgente','subito','immediatamente','problema','ritardo','errore','importante','emergenza'];
+      const negativeWords = ['purtroppo','disdetta','annullare','impossibile','male','non funziona','scusa'];
+
+      const scored = sentences.map((s, idx) => {
+        const lower = s.toLowerCase();
+        let score = 0;
+        const sWords = lower.replace(/[^\wàèéìòù0-9\s]/g, ' ').split(/\s+/);
+        sWords.forEach(w => { if (freq[w]) score += freq[w]; });
+        if (actionKeywords.some(k => lower.includes(k))) score += 3;
+        if (/\d+/.test(s)) score += 2;
+        if (idx === 0) score += 1.5;
+        return { text: s, score, idx };
+      });
+
+      const topSentences = [...scored]
+        .sort((a, b) => b.score - a.score)
+        .slice(0, Math.min(3, sentences.length))
+        .sort((a, b) => a.idx - b.idx)
+        .map(x => x.text);
+
+      const actionItems = sentences.filter(s => {
+        const l = s.toLowerCase();
+        return actionKeywords.some(k => l.includes(k));
+      });
+
+      // Estrazione orari, numeri e importi
+      const details = text.match(/(?:ore\s*)?\b\d{1,2}[:.]\d{2}\b|\b\d+(?:[.,]\d+)?\s?(?:euro|€|%)\b|\b\d{8,12}\b/gi) || [];
+      const uniqueDetails = [...new Set(details)];
+
+      // Sentiment semplice
+      const lowerAll = text.toLowerCase();
+      let sentiment = 'Neutro';
+      if (urgentWords.some(w => lowerAll.includes(w))) sentiment = 'Urgente / Priorità alta';
+      else if (negativeWords.some(w => lowerAll.includes(w))) sentiment = 'Negativo / Da gestire';
+      else if (positiveWords.some(w => lowerAll.includes(w))) sentiment = 'Positivo';
+
+      let output = `📌 SINTESI ESECUTIVA\n${topSentences.join(' ')}\n\n`;
+      output += `🔑 PUNTI CHIAVE\n`;
+      scored.slice(0, 5).forEach(s => { output += `• ${s.text}\n`; });
+
+      output += `\n✅ AZIONI / PROMEMORIA\n`;
+      if (actionItems.length) {
+        actionItems.slice(0, 6).forEach(a => { output += `☐ ${a}\n`; });
+      } else {
+        output += `☐ Nessuna azione esplicita rilevata.\n`;
+      }
+
+      if (uniqueDetails.length) {
+        output += `\n📊 DATI RILEVATI (orari / importi / numeri)\n• ${uniqueDetails.join(' | ')}\n`;
+      }
+
+      output += `\n💬 TONO STIMATO: ${sentiment}`;
+      return output;
+    }
+
+    analyzeBtn.addEventListener('click', () => {
+      const text = transcriptEl.value.trim();
+      if (!text) {
+        showStatus('Registra una chiamata o incolla del testo nel box prima di generare il riassunto.', 'error');
+        return;
+      }
+      const summary = generateLocalSummary(text);
+      resultContent.textContent = summary;
+      resultCard.style.display = 'block';
+      saveToHistory(summary);
+      showStatus('Riassunto locale generato e salvato nell\'archivio!', 'ok');
+    });
+
+    copyBtn.addEventListener('click', () => {
+      navigator.clipboard.writeText(resultContent.textContent).then(() => {
+        showStatus('Riassunto copiato negli appunti.', 'ok');
+      });
+    });
+
+    function saveToHistory(text) {
+      const items = JSON.parse(localStorage.getItem('callpulse_local_history') || '[]');
+      items.unshift({
+        date: new Date().toLocaleString('it-IT'),
+        text
+      });
+      localStorage.setItem('callpulse_local_history', JSON.stringify(items.slice(0, 20)));
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const items = JSON.parse(localStorage.getItem('callpulse_local_history') || '[]');
+      if (!items.length) {
+        historyList.innerHTML = 'Nessun riassunto salvato ancora.';
+        return;
+      }
+      historyList.innerHTML = items.map(it => `
+        <div class="history-item">
+          <div class="muted">${it.date}</div>
+          <div style="white-space:pre-wrap; margin-top:4px;">${it.text.replace(/</g, '&lt;').slice(0, 450)}${it.text.length > 450 ? '...' : ''}</div>
+        </div>
+      `).join('');
+    }
+
+    clearHistoryBtn.addEventListener('click', () => {
+      localStorage.removeItem('callpulse_local_history');
+      renderHistory();
+    });
+
+    renderHistory();
+  </script>
+</body>
+</html>
